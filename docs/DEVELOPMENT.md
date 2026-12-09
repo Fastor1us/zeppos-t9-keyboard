@@ -51,8 +51,8 @@ Wizard answers (recommended):
 | Template | `Empty` |
 | Application type | `APP` |
 | Contains app-side component? | `No` (not needed for v1.0) |
-| Contains settings component? | `No` (settings live inside the app) |
-| Platforms | T-Rex 3 Pro / the closest round model; refine later in `app.json` |
+| Contains settings component? | `No` (settings live inside the app + keyboard overlay) |
+| Platforms | T-Rex 3 Pro (round 466/480) + square 390; refine later in `app.json` |
 
 After scaffolding, move the contents into the root of this repository (or create the project
 directly here if the folder is empty). Do not commit `node_modules/` or `dist/`.
@@ -60,9 +60,10 @@ directly here if the folder is empty). Do not commit `node_modules/` or `dist/`.
 ### 2.1. Registering the app
 
 1. Open https://console.zepp.com/.
-2. Create an app and copy its `appId`.
+2. Create an app named **T9 RU-EN Keyboard** (project `t9-ru-en-keyboard`) and copy its
+   numeric `appId`.
 3. Put the `appId` into `app.json` — it must match the console when you publish.
-4. Do not reuse the official T9 sample's `appId` (`1095465`).
+4. Do not reuse the official T9 sample's `appId` (`1095465`) or invent a number.
 
 ### 2.2. Required `app.json` fields
 
@@ -73,12 +74,12 @@ Reference (structure follows the official T9 sample, values are your own):
   "configVersion": "v3",
   "app": {
     "appId": 1000000,
-    "appName": "T9 Keys",
+    "appName": "T9 RU-EN Keyboard",
     "appType": "app",
     "version": { "code": 1, "name": "0.1.0" },
     "icon": "icon.png",
     "vender": "your-name",
-    "description": "T9 keyboard for Amazfit watches"
+    "description": "T9 RU-EN keyboard for Amazfit watches"
   },
   "permissions": ["device:os.input.method", "data:os.device.info"],
   "runtime": {
@@ -94,7 +95,7 @@ Reference (structure follows the official T9 sample, values are your own):
         "page": { "pages": ["pages/index", "pages/settings", "pages/privacy", "data-widget/index"] },
         "data-widget": {
           "widgets": [{
-            "name": "T9",
+            "name": "T9 RU-EN",
             "path": "data-widget/index",
             "icon": "icon.png",
             "runtime": {
@@ -108,14 +109,15 @@ Reference (structure follows the official T9 sample, values are your own):
       },
       "platforms": [
         { "st": "r", "sr": "w480" },
-        { "st": "r", "sr": "w466" }
+        { "st": "r", "sr": "w466" },
+        { "st": "s", "sr": "w390" }
       ],
       "designWidth": 480
     }
   },
   "i18n": {
-    "en-US": { "appName": "T9 Keys" },
-    "ru-RU": { "appName": "T9 Клавиатура" }
+    "en-US": { "appName": "T9 RU-EN Keyboard" },
+    "ru-RU": { "appName": "T9 RU-EN Клавиатура" }
   },
   "defaultLanguage": "en-US"
 }
@@ -132,7 +134,8 @@ Important:
   only one entry, keep `en-US` and switch RU inside the keyboard.
 - `platforms` with `st`/`sr` is the documented form; the official T9 sample uses `dw`.
   Check against your CLI/simulator version. If 466 scales incorrectly, create two targets with
-  different `designWidth`.
+  different `designWidth`. The official sample supports square 390 (`st:"s", dw:390`,
+  `index.s.layout.js`, `assets/default.s`); we keep it too.
 
 ---
 
@@ -387,7 +390,10 @@ The output goes to `dist/`. Before uploading:
 - [ ] `version.code` has been incremented;
 - [ ] `minVersion 4.2` and permissions are present;
 - [ ] the debug overlay is disabled;
-- [ ] tested on 466 and 480;
+- [ ] tested on 466, 480 and 390;
+- [ ] settings work (language, T9 delay, haptics, reset, recent);
+- [ ] app UI follows the system language (EN/RU, fallback EN);
+- [ ] dictionaries are 5–10k words per language; sources and licenses are documented;
 - [ ] the full path is verified: install → enable → select → type;
 - [ ] `CHANGELOG.md` and the store listing are updated.
 

@@ -1,269 +1,803 @@
-# AGENTS.md
+# AGENTS.md — T9 RU-EN Keyboard for Amazfit T-Rex 3 Pro
 
-Instructions for AI agents and developers working in this repository.
+**Название:** T9 RU-EN Keyboard.
+**Пакет/проект:** `t9-ru-en-keyboard`.
+**Языки:** English + Русский.
 
-## 1. What this project is
+> **Статус:** проектирование в основном завершено, открытые вопросы — раздел 13;
+> код продукта ещё не создан.
+> **База:** `./reference` — официальный пример Zepp OS T9 Keyboard.
+> **Архитектура:** подробный разбор текущего примера и целевой архитектуры —
+> `docs/ARCHITECTURE.md`.
+> **Предыдущие документы:** `first-view/`, `docs/PROJECT_PLAN.md`,
+> `docs/DEVELOPMENT.md` — историческая подготовка. При конфликте приоритет у
+> этого файла.
 
-A custom T9 keyboard for the **Amazfit T-Rex 3 Pro** (Zepp OS, API_LEVEL 4.2+).
-The project is a **Zepp OS Mini Program** that registers a **Keyboard Widget**
-(`data-widget`), plus regular app pages: onboarding, settings, and an input test screen.
+---
 
-Target product:
+## 1. Что мы делаем
 
-- T9 input on a 3×4 keypad instead of a full-size QWERTY keyboard;
-- languages: **English** and **Russian**, switchable inside the keyboard;
-- separate tabs: **letters / numbers / symbols / emoji**;
-- "Default language" setting: **System / English / Russian**;
-- published in the Zepp Store (the app store for Amazfit watches).
+Кастомная T9-клавиатура для **Amazfit T-Rex 3 Pro** (Zepp OS, API_LEVEL 4.2+),
+которая устанавливается как Mini Program + Keyboard Widget.
 
-Status when these documents were created: **planning only, no code yet**.
-The source of truth for scope is `docs/PROJECT_PLAN.md`.
-The practical guide for building, debugging, and installing is `docs/DEVELOPMENT.md`.
+Целевой продукт:
 
-## 2. What to read before making changes
+- T9-ввод на сетке 3×4 вместо полноразмерной QWERTY;
+- языки: **English** и **Русский**, переключение внутри клавиатуры;
+- предсказание слов, автодополнение, словарь частых слов (**5–10 тыс. слов
+  на язык**);
+- режимы: **ABC / 123 / 😊**;
+- строгий монохромный стиль: белый акцент вместо зелёного;
+- **обязательные настройки** внутри клавиатуры и в приложении: язык по
+  умолчанию, задержка T9, haptics, сброс обучения, очистка emoji;
+- интерфейс приложения и настроек — **на системном языке** (EN/RU, fallback EN);
+- перенос строки, свайп/тап и удобная работа с длинным текстом;
+- поддержка круглых 466/480 и квадратного 390 экранов;
+- публикация в Zepp Store.
 
-1. `docs/PROJECT_PLAN.md` — phases, architecture, acceptance criteria.
-2. `docs/DEVELOPMENT.md` — environment, simulator, watch installation, logs.
-3. Official documentation (more current than any local notes):
-   - Custom Keyboard: https://docs.zepp.com/docs/guides/keyboard/intro/
-   - Quick Start: https://docs.zepp.com/docs/guides/keyboard/quick-start/
-   - keyboard API: https://docs.zepp.com/docs/reference/device-app-api/newAPI/ui/keyboard/
-   - DataWidget: https://docs.zepp.com/docs/reference/device-app-api/newAPI/global/DataWidget/
-   - SYSTEM_KEYBOARD: https://docs.zepp.com/docs/reference/device-app-api/newAPI/ui/widget/SYSTEM_KEYBOARD/
-   - app.json: https://docs.zepp.com/docs/reference/app-json/
+### 1.1. Результат v1.0
 
-If documentation and code disagree, **trust the documentation and the behavior on the device**, not assumptions.
+Пользователь устанавливает приложение из магазина, включает клавиатуру в
+настройках часов, выбирает её через globe и может:
 
-## 3. Hard platform constraints
+1. печатать по-английски и по-русски;
+2. переключать язык одной кнопкой;
+3. вводить цифры, символы и emoji;
+4. выбирать слова из кандидатов и пользоваться автодополнением;
+5. открывать настройки клавиатуры, менять язык по умолчанию, задержку T9,
+   сбрасывать обучение и очищать недавние emoji;
+6. видеть интерфейс приложения и настроек на системном языке;
+7. редактировать длинный текст свайпом, тапом и переносом строки;
+8. отвечать на уведомления и работать в приложениях, которые вызывают
+   системную клавиатуру.
 
-These cannot be "worked around" with refactoring. If a task requires violating them, discuss it with the user first.
+---
 
-### 3.1. The keyboard is not a global system replacement
+## 2. Источники истины и границы репозитория
 
-- A custom keyboard works where the system invokes it:
-  - notification replies (depending on region/firmware);
-  - apps that open the system keyboard themselves via `SYSTEM_KEYBOARD` / `createKeyboard({ inputType: inputType.JSKB })`.
-- You cannot intercept input in an arbitrary system app that is not on that list.
-- The user enables the keyboard in **Settings → Keyboard** (System Settings → Preferences → Keyboard).
-- Only **one** custom keyboard can be enabled at a time.
-- One `appId` can contain **at most one** `data-widget` (`widgets` length 1).
+| Что | Правило |
+| --- | --- |
+| `./reference` | **Только чтение.** Не менять, не форматировать, не удалять. Это upstream-пример. |
+| `./first-view` | Историческая документация. Не переписывать без необходимости. |
+| `./docs` | Документация проекта. `ARCHITECTURE.md` — актуальная архитектура. |
+| `./AGENTS.md` | Актуальные требования и план. |
+| Код продукта | Корень репозитория: `app.json`, `app.js`, `pages/`, `data-widget/`, `assets/`, `helpers/`, `tools/`, `test/`. |
 
-### 3.2. Device and config requirements
+Проверить, что `reference/`, `first-view/`, `docs/` не попадают в `.zab`.
+Если попадают — исключить настройками сборки или перенести продукт в
+отдельную папку и обновить этот файл.
 
-- Requires **API_LEVEL ≥ 4.2** (check in Zepp App → Developer Mode → Device information; also `getSystemInfo().minAPI`).
-- In `app.json`:
-  - `runtime.apiVersion.minVersion: "4.2"`;
-  - `permissions: ["device:os.input.method", "data:os.device.info"]`;
-  - a `data-widget` module with `widgets[0].runtime.ability[].type: 2`.
-- The widget must be created with `DataWidget({...})`, and **there must be exactly one call** per file.
-- `ability.name` is a language tag (`en-US`, `ru-RU`); `appName` is shown in the system keyboard settings.
-- Supporting two languages in one widget (`ability: [en-US, ru-RU]`) **must be verified by experiment** (Phase 0).
-  If the system accepts only one `ability`, the second language still switches inside the keyboard.
+### 2.1. appId: откуда взять
 
-### 3.3. Keyboard Widget limitations
+`appId` — числовой идентификатор, который выдаёт **Zepp Console**, а не
+генерируется локально.
 
-- Drawing is limited to the screen bounds; the widget occupies the full screen.
-- **Do not use** `SCROLL_LIST`, `VIEW_CONTAINER`, or similar scrolling/layered containers.
-  Implement candidate and page scrolling manually: fixed slots + swipe gestures.
-- **Do not** communicate with the companion service (`app-side`/phone) or use BLE.
-- Therefore, **all dictionaries, predictions, and learning happen locally on the watch**. No cloud.
+1. Войти в https://console.zepp.com/ под аккаунтом разработчика.
+2. Создать приложение (Mini Program) с названием `T9 RU-EN Keyboard` и
+   проектом `t9-ru-en-keyboard`.
+3. Скопировать выданный числовой `appId` из карточки приложения.
+4. Записать его в `app.json` → `app.appId`.
+5. Для локальной сборки до создания приложения допустим временный
+   placeholder, но перед `zeus preview` и публикацией `appId` обязан совпадать
+   с Console.
+6. **Не использовать `1095465`** из `reference` и не придумывать номер
+   вручную: чужой/несуществующий `appId` ломает установку и публикацию.
 
-### 3.4. Screen
+---
 
-- The T-Rex 3 Pro comes in two sizes: **466×466 (44 mm)** and **480×480 (48 mm)**, both round.
-- The device list lists it as Zepp OS 5.0, API_LEVEL 4.2.
-  If the user says "Zepp OS 6", that is the firmware version; what matters is **API_LEVEL**.
-- Round screen: corners are clipped. Keep all interactive elements inside a safe area and test on 466 and 480.
-- Use `px()` and `designWidth` for dimensions, not magic pixel values.
+## 3. Требования к продукту
 
-### 3.5. System language
+### 3.1. Языки
 
-- `import { getLanguage } from '@zos/settings'` returns a **number**, not a string.
-- Russian = `4`, English = `2`. Full table:
-  https://docs.zepp.com/docs/reference/related-resources/language-list/
-- "System" means: read `getLanguage()` when the keyboard opens/resumes;
-  `4 → ru`, otherwise `en` (v1 supports only these two languages).
+- **EN:** T9-раскладка `2 abc, 3 def, 4 ghi, 5 jkl, 6 mno, 7 pqrs, 8 tuv, 9 wxyz`.
+- **RU:**
+  - `2 абвг`
+  - `3 дежз`
+  - `4 ийкл`
+  - `5 мноп`
+  - `6 рсту`
+  - `7 фхцч`
+  - `8 шщъы`
+  - `9 ьэюя`
+- `ё` ищется как `е` (key 3), но вводится отдельно (набор `1` или long-press).
+- Нормализация: lower-case; для RU `ё → е` при построении sequence; кандидат
+  сохраняет оригинальное написание.
+- Настройка языка ввода по умолчанию: **System / Русский / English**
+  (`system / ru / en`).
+- `System`: `getLanguage() === 4 → ru`, `=== 2 → en`, иначе `en`.
+- Переключение globe:
+  - short — EN ↔ RU внутри клавиатуры;
+  - long — системный picker (`sendFnKey(SELECT)`).
+- При переключении языка: commit pending, очистить sequence, перерисовать
+  клавиши, **не трогать уже введённый текст**.
+- `ability: [en-US, ru-RU]` — проверить на устройстве. Если прошивка принимает
+  только один ability — оставить `en-US`, RU переключать внутри.
+- **Язык интерфейса приложения** (онбординг, настройки, privacy, toasts,
+  подписи overlay) — всегда **системный**: `getLanguage() === 4 → ru`,
+  `=== 2 → en`, иначе `en`. Он не зависит от настройки языка ввода и не
+  переключается кнопкой globe.
+- Язык ввода и язык UI — два независимых понятия; не смешивать их в одном
+  `state.language`.
 
-## 4. Planned repository structure
+### 3.2. Режимы и ввод
+
+| Режим | Что показывает | Как попасть |
+| --- | --- | --- |
+| `T9` | буквы, цифры, подписи символов | по умолчанию / `ABC` |
+| `NUMBERS` | цифры + символы | кнопка `123` |
+| `EMOJI` | сетка emoji + страницы | кнопка `😊` |
+| `SETTINGS` | overlay настроек | кнопка `⚙` / страница приложения |
+
+- T9-последовательность показывается через `keyboard.inputBuffer()` с **белым**
+  подчёркиванием.
+- Кандидаты — до 20, показываются по 5, листаются свайпом.
+- Если кандидатов нет — работает multitap.
+- Backspace: короткое — удалить графему/emoji, длинное — очистить всё.
+- Caps: `OFF → FIRST/ON → LOCK`; auto-cap после `. ! ?` + пробел.
+- Навигация по тексту — свайп/тап; viewport следует за курсором (см. 3.5).
+- Short space — пробел; long space — перенос строки (Phase 0-gated).
+- `✓` — submit, `✕` — cancel.
+- **Задержка T9** — настройка `500 / 750 / 1000 / 1500 ms`, default `1000`.
+  Управляет фиксацией pending-символа и окном multitap. Long-press (700 ms)
+  и debounce кандидатов (150 ms) от неё не зависят.
+
+### 3.3. Раскладка и жесты
+
+#### Выбранный вариант B — без стрелок, в геометрии reference
+
+Дополнительный нижний ряд не добавляем: экран круглый, а `reference` уже
+использует оптимальную сетку. Все кнопки остаются в боковых колонках и на
+нижней строке.
+
+Логическая схема (круг 466/480; для 390 — та же логика, другие координаты):
 
 ```
-.
-├── AGENTS.md
-├── README.md
-├── app.js
-├── app.json
-├── package.json
-├── jsconfig.json
-├── pages/
-│   ├── index.js            # onboarding: enable/select keyboard, input test
-│   ├── settings.js         # default language, reset learning, about
-│   └── privacy.js          # privacy policy (local processing)
-├── data-widget/
-│   ├── index.js            # DataWidget: lifecycle, UI assembly
-│   ├── index.r.layout.js   # layout (round screen), if zosLoader is used
-│   ├── modules/
-│   │   ├── keyboard-safe.js      # feature-detect wrapper around @zos/ui keyboard
-│   │   ├── input-controller.js   # text, cursor, backspace, commit/cancel
-│   │   ├── language.js           # resolveLanguage(), EN/RU state
-│   │   ├── keymaps.js            # EN/RU T9, numbers, symbols, emoji
-│   │   ├── keyboard-renderer.js  # rendering, candidate slots, tabs
-│   │   ├── t9-engine.js          # candidate search, ranking, cache
-│   │   ├── storage.js            # localStorage: settings, learned words
-│   │   └── debug-overlay.js      # only when DEBUG
-│   └── engine/
-│       ├── dict-en.js            # GENERATED, do not edit by hand
-│       └── dict-ru.js            # GENERATED, do not edit by hand
-├── helpers/
-│   └── log.js
-├── tools/
-│   └── build-dictionaries.mjs    # build compact dictionaries from sources
-├── test/
-│   ├── t9-engine.test.js
-│   ├── language.test.js
-│   └── keymaps.test.js
-├── assets/
-└── docs/
-    ├── PROJECT_PLAN.md
-    ├── DEVELOPMENT.md
-    └── spikes/                   # on-device verification reports
+ ?123     1     2     3      ⌫
+  ⚙       4     5     6      😊
+  ⇧       7     8     9      ✓/✕
+          0             *      🌐
+
+                 [ space ]
+            short = space
+            long = newline
 ```
 
-The structure may change after `zeus create`, but keep the module boundaries:
-**UI / input / language / engine / dictionaries / storage** must not be mixed in one file.
+| Зона | Кнопка | Short | Long |
+| --- | --- | --- | --- |
+| Слева сверху | `?123` / `ABC` | T9 ↔ NUMBERS | — |
+| Слева середина | `⚙` | настройки | — |
+| Слева снизу | `⇧` | OFF → FIRST/ON → OFF | Caps Lock |
+| Справа сверху | `⌫` | удалить графему | очистить всё |
+| Справа 2-й ряд | `😊` | EMOJI ↔ T9 | — |
+| Справа 3-й ряд | `✓/✕` | submit / cancel | — |
+| Справа снизу | `🌐` | EN ↔ RU | системный picker |
+| Снизу | `space` | пробел | **перенос строки** |
+| Сетка | `0` | `0` | — |
+| Сетка | `*` | символьный набор | — |
+| Сетка | пустая ячейка | — | — |
 
-## 5. Commands
+Символьный набор `*`: `* # + = / \ ~ ^ ° ±`.
 
-Run commands from the project root (PowerShell on Windows).
+Почему так:
 
-```powershell
-# Install Zeus CLI (Node.js >= 14; Node 22 LTS recommended)
-npm i @zeppos/zeus-cli -g
+- не выходим за геометрию reference: 3 боковых слота слева, 4 справа, space
+  снизу;
+- настройки — отдельная кнопка `⚙`, а не скрытый long-press;
+- смайлики — второй ряд справа, как в reference;
+- shift — слева под настройками, submit — справа под смайликами;
+- язык — `🌐` внизу справа;
+- newline — long-press space, отдельная клавиша `↵` не нужна;
+- стрелок нет: текст скроллится свайпом/тапом, viewport следует за курсором.
 
-# Create the project (once; see docs/DEVELOPMENT.md for options)
-zeus create t9-keyboard
+#### Отклонённые варианты
 
-# Develop in the simulator (requires a running Device Simulator)
-zeus dev
+- **A — стрелки `←`/`→` + `↵` в сетке.** Даёт точное движение курсора, но
+  требует дополнительных кнопок и/или перекомпоновки; не влезает в лимиты
+  reference. Отклонён.
+- **C — язык/настройки на long-press `0`/`*`.** Конфликтует с long-press цифр
+  и прячет функции. Отклонён.
 
-# Build a preview and QR code for installing on the watch
-zeus preview
+Правила:
 
-# Build the ZAB package
-zeus build
+- **Кнопку voice убрать полностью** — в регионе пользователя голосового ввода
+  нет. Не рисовать `voice.png`/`no_voice.png`, не вызывать
+  `checkVoiceInputAvailable()` при сборке UI.
+- **Настройки — на `⚙`.** Long-press space теперь отвечает за newline, а не за
+  настройки.
+- **Стрелка Shift** — шире (44×32 или 48×32), белая; hitbox 1.5–2.0×.
+- **`1`** — подпись обязательно содержит `!`; фактический набор символов шире
+  подписи, поэтому подпись генерируется из набора и обрезается с `…`.
+- **`*`** — полноценная символьная клавиша, а не пустая: `* # + = / \ | ~ ^ ° ±`.
+- **Никакого дополнительного нижнего ряда** — только существующая геометрия
+  reference.
+- Все touch-target — не меньше ~56×56 px в designWidth, с отступом от края круга.
+- Для 390 используется отдельный `index.s.layout.js`; логика кнопок та же,
+  координаты и safe area — свои.
 
-# Log in to a Zepp account (required for preview)
-zeus login
+### 3.4. Стиль
 
-# Check login/simulator status
-zeus status
+Строгий монохром, без зелёного:
 
-# Test pure logic
-npm test
+```js
+BG:        0x141416
+SURFACE:   0x1E1E20
+SURFACE_2: 0x2A2A2C
+TEXT:      0xFFFFFF
+TEXT_DIM:  0x9A9A9A
+SEPARATOR: 0x4A4A4A
+ACCENT:    0xFFFFFF
+PRESSED:   0xFFFFFF (alpha 25–40)
 ```
 
-After scaffolding, add to `package.json`:
+- Курсор — белый.
+- Подчёркивание T9 — белое.
+- Первый кандидат — белый текст на `SURFACE_2`; остальные — `TEXT_DIM`.
+- Нажатие — белая подсветка с alpha, без зелёного/синего.
+- Иконки — белые/монохромные.
+- В release не должно быть цветных debug-бордеров.
 
-- `npm test` — Vitest (or equivalent) for `test/**`;
-- `npm run dict:build` — dictionary generation;
-- `npm run lint` / `npm run format` — ESLint + Prettier.
+### 3.5. Поле ввода, длинный текст, перенос строки
 
-## 6. Code rules
+Модель:
 
-- ES modules (`import`/`export`), syntax compatible with the QuickJS runtime in Zepp OS.
-- Device code **must not** use Node.js APIs: `fs`, `path`, `process`, `Buffer`, etc.
-  Node is used only in `tools/` and `test/`.
-- All `keyboard.*` calls go **only** through `keyboard-safe.js`.
-  Some firmware builds may lack methods; feature detection and fallbacks are required.
-- Do not call `keyboard.setContentRect()` after the UI has been built unless necessary.
-- Do not keep text "in the UI only": the source of truth is `keyboard.getTextContext()` plus our state;
-  synchronize in `onResume` (as in the official T9 sample).
-- All sizes and coordinates go through `px()`; never assume "the screen is always 480".
-- All user-facing strings go through i18n (`en-US`, `ru-RU`), including settings and onboarding.
-- No network requests and no telemetry.
-- Do not log user-entered text in release builds.
-- Comments should be meaningful, in English; documentation is in English.
-- Formatting: 2 spaces, single quotes, semicolons, matching the official samples.
+- Полный текст хранится в `full_text` и в системе; системное поле — источник
+  истины.
+- В UI — **viewport** вокруг курсора, а не обрезанный хвост.
+- Курсор всегда видим; при вводе viewport сдвигается с запасом 2–3 символа.
+- Свайп по полю — панорамирование (влево/вправо; вверх/вниз при многострочном
+  preview); тап — постановка курсора к ближайшей графеме.
+- Стрелок в v1.0 нет: точная навигация — тапом, прокрутка — свайпом,
+  автоматическое следование — при вводе. Если этого не хватит, cursor mode
+  можно добавить позже, но не в v1.0.
+- Если `TEXT` поддерживает `\n` — preview на 2–3 строки с вертикальной
+  прокруткой; иначе одна строка + маркер `↵` и горизонтальная панорама.
+- Preview ограничен ~256 символами вокруг курсора; полный текст не режется.
+- Short space — пробел; long space — `keyboard.inputText('\n')`.
+- Newline не требует отдельной клавиши и не мешает скроллингу: он только
+  добавляет символ, а viewport/свайп работают как обычно.
+- Если `\n` не работает — зафиксировать в `docs/spikes/phase0.md` и выбрать
+  fallback (пробел/отправка/отключить long-press space). Отдельной клавиши
+  `↵` нет, поэтому layout не меняется.
+- `✓` — submit, `✕` — cancel.
+- Не пересчитывать весь текст на каждый кадр: кэш ширин, только viewport.
 
-## 7. T9 and dictionary rules
+### 3.6. Настройки (обязательны)
 
-- T9 letter mapping:
-  - EN: `2 abc, 3 def, 4 ghi, 5 jkl, 6 mno, 7 pqrs, 8 tuv, 9 wxyz`.
-  - RU: `2 абвг, 3 дежз, 4 ийкл, 5 мноп, 6 рсту, 7 фхцч, 8 шщъы, 9 ьэюя`; `ё` is searched as `е` (key 6).
-- Normalization: lowercase; for RU, `ё → е` when building the sequence,
-  but the candidate keeps its original spelling.
-- Ranking: exact length matches first, then prefix continuations; frequency → length → alphabetical.
-  User-learned words get a boost but do not fully displace high-frequency words.
-- Dictionaries are generated by a script and **must not be edited by hand**.
-  Each generated file's header must include the source, license, date, and script version.
-- Check the license before adding a dictionary; it must be compatible with store distribution.
-  Prefer MIT / Apache-2.0 / CC0 / public domain. Use CC BY-SA only after a legal review.
-- Budgets (verify on the device): package ≤ 3 MB, cold widget start ≤ 700 ms,
-  candidate refresh ≤ 150 ms, stable memory with 20k–50k words per language.
+Настройки — обязательная часть v1.0. Два входа:
 
-## 8. Testing
+1. **Внутри клавиатуры** — кнопка `⚙` → overlay.
+2. **В приложении** — страница `pages/settings.js`.
 
-Minimum before a commit:
+Состав:
 
-```powershell
-npm test
-zeus build
+- **Язык ввода по умолчанию:** `System / Русский / English` (`system/en/ru`).
+  Применяется к раскладке и словарю; не меняет уже введённый текст.
+- **Задержка T9:** `500 / 750 / 1000 / 1500 ms`, default `1000`. Управляет
+  временем до фиксации pending-символа и окном multitap. Long-press (700 ms)
+  и debounce кандидатов (150 ms) этой настройкой не управляются.
+- **Haptics:** on/off.
+- **Сброс обучения:** очистить learned words для текущего языка (или всех).
+- **Очистка недавних emoji.**
+- **About / Privacy.**
+- **System settings** (опционально) → `keyboard.gotoSettings()`.
+
+Правила:
+
+- Overlay создаётся лениво и переиспользуется; закрытие — тап вне или кнопка.
+- Язык интерфейса настроек — системный (см. 3.9), не зависит от языка ввода.
+- Настройки хранятся в `localStorage` (`t9.settings.v1`) с fallback при ошибке.
+- Изменения применяются сразу; для языка — commit pending, очистить sequence,
+  перерисовать клавиши.
+- `⚙` открывает настройки; long-press space вставляет newline, а не открывает
+  настройки.
+
+### 3.7. Emoji
+
+- Каталог 120–200 emoji, категории: smileys, gestures, hearts, animals, food,
+  travel, objects, symbols.
+- Страницы по 12; свайп влево/вправо; индикатор страницы.
+- Recent — LRU до 12, хранится в `storage`.
+- 12 `BUTTON`-виджетов переиспользуются; не создавать виджет на каждый emoji.
+- Backspace удаляет emoji целиком (суррогаты, `❤️`, по возможности ZWJ).
+- Если emoji не рендерится — убрать из каталога, не показывать «тофу».
+
+### 3.8. Словарь, автодополнение и защита от переполнения
+
+Источники кандидатов:
+
+1. T9 exact + prefix (основной).
+2. Learned words (boost).
+3. Частотные слова (когда sequence пуст — опционально).
+4. Next-word пары (опционально, v1.1).
+
+Лимиты по умолчанию:
+
+| Параметр | Лимит |
+| --- | --- |
+| Слов в словаре | 5 000–10 000 на язык (старт: 5 000 EN / 5 000 RU) |
+| Видимых кандидатов | 5 |
+| Генерируемых кандидатов | 20 |
+| `seq_cache` | 256, LRU |
+| `prefix_cache` | 128, LRU |
+| Learned words | 500 на язык |
+| Recent emoji | 12 |
+| Emoji на страницу | 12 |
+| Emoji в каталоге | 200 |
+| Next-word пар | 2000 на язык |
+| Символов preview | 256 вокруг курсора |
+| Длина слова | 32 |
+| Длина sequence | 32 |
+
+Правила:
+
+- Кандидаты дедуплицируются, сортируются, берутся первые 5; остальные — свайпом.
+- При новой sequence `scroll_offset` сбрасывается.
+- Кэши — LRU, очищаются при смене языка.
+- Learned words — LRU, сохраняются debounced; при переполнении вытесняются
+  самые старые/редкие.
+- Emoji — в виджетах только текущая страница; каталог — данные.
+- Словарь — 5–10 тыс. слов на язык, жёсткий лимит; слова с недопустимыми
+  символами отбрасываются.
+- Никаких неограниченных массивов/Map в рантайме.
+
+### 3.9. Host app
+
+- Онбординг: enable / select / ready, как в `pages/guidelines.js`.
+- **Настройки обязательны:** `pages/settings.js` — язык ввода по умолчанию,
+  задержка T9, haptics, сброс обучения, очистка recent emoji, about/privacy.
+- Настройки синхронизированы с overlay клавиатуры через `t9.settings.v1`.
+- Тест ввода: `createKeyboard({ inputType: inputType.JSKB })`.
+- **Язык UI страниц — системный**, fallback EN: `en-US`, `ru-RU`; переключение
+  языка ввода не меняет язык интерфейса.
+- Все строки — через `helpers/i18n.js`; не хардкодить текст в разметке.
+- Новый пользователь проходит путь установка → включение → ввод ≤ 2 минут.
+
+### 3.10. Вне scope v1.0
+
+- QWERTY и свайп-ввод.
+- Голосовой ввод.
+- Китайский/японский/корейский, украинский и другие языки.
+- Облачные предсказания и загрузка словарей.
+- Темы, кастомные цвета, звуки.
+- Синхронизация обучения между устройствами.
+- Несколько виджетов в одном `appId`.
+
+---
+
+## 4. Жёсткие ограничения платформы
+
+- API_LEVEL ≥ **4.2**.
+- `permissions: ["device:os.input.method", "data:os.device.info"]`.
+- В `app.json` — ровно один `data-widget` и ровно один вызов `DataWidget` на файл.
+- `ability[].type: 2`; `name` — языковой тег.
+- Клавиатура работает только там, где система её вызывает; это не глобальная
+  замена системной клавиатуры.
+- Только одна кастомная клавиатура может быть включена одновременно.
+- Экран: круглые **466×466** и **480×480**, квадратный **390×390**. `reference`
+  поддерживает 390: `platforms: {st:"s", dw:390}`, `index.s.layout.js`,
+  `assets/default.s`. Углы/края обрезаны, нужен safe area.
+- `getLanguage()`: `2 → en`, `4 → ru`, иначе `en`; проверить в Phase 0.
+- Язык UI = системный; язык ввода = настройка `system/en/ru`; это разные вещи.
+- Нет сети/BLE/companion-сервиса; словари и обучение — локально.
+- `SCROLL_LIST`/`VIEW_CONTAINER` — не использовать без отдельной проверки.
+  В примере `VIEW_CONTAINER` объявлен, но фактически не используется; мы
+  продолжаем ручную отрисовку и ручную прокрутку.
+- Все размеры — через `px()`, не хардкодить «480».
+- Все вызовы `keyboard.*` — только через `safe-keyboard.js`.
+- Не логировать введённый текст в release.
+
+---
+
+## 5. Целевая архитектура (кратко)
+
+Подробно — `docs/ARCHITECTURE.md`, часть II.
+
+```
+DataWidget (data-widget/index.js)
+├── language.js / keymaps.js / storage.js / emoji-catalog.js
+├── settings.js / settings-overlay.js
+├── multitap-handler.js / keyboard-handlers.js
+├── input-field-manager.js   (viewport, cursor, scroll, newline, arrows)
+├── keyboard-renderer.js     (keys, icons, candidates, emoji)
+├── engine/t9-engine.js + suggest.js + dict-en.js + dict-ru.js
+└── safe-keyboard.js
+
+helpers/
+├── i18n.js                  (UI-строки по системному языку)
+├── theme.js
+└── log.js
 ```
 
-Required tests when changing logic:
+Границы:
 
-- T9: sequence → expected candidates (including uppercase, `ё`, hyphens, apostrophes).
-- Language: `system + getLanguage()=4 → ru`; `system + 2 → en`; explicit `en`/`ru`; unknown code → `en`.
-- Keymaps: every EN/RU letter maps to exactly one digit; no dead keys.
-- Input: backspace at start/middle/end; insertion in the middle; emoji (surrogate pairs) do not corrupt text.
+- UI не решает, как вводить текст.
+- Движок не знает про виджеты и системный ввод.
+- Язык ввода и раскладка — данные, а не `if` по коду.
+- Язык UI — отдельно, только через `i18n.js`; не зависит от языка ввода.
+- Все лимиты — в `keyboard-config.js` / `suggest.js`.
+- Все настройки — через `storage.js` (`t9.settings.v1`).
+- Все цвета — в `helpers/theme.js`.
+- Все размеры — через `px()`.
 
-UI change rules:
+---
 
-- Test on **466×466 and 480×480** (simulator plus at least one real device).
-- Test empty input, long text (> 100 characters), and a cursor in the middle.
-- Test the cycle: open keyboard → switch to the system keyboard → return (`onPause`/`onResume`).
+## 6. Поэтапный план реализации
 
-## 9. Debugging
+Оценки — для одного разработчика, full-time. Part-time: ×1.5–2.
 
-- Breakpoints are not supported. Logging is the primary tool.
-- Device code:
-  ```js
-  import { log } from '@zos/utils';
-  const logger = log.getLogger('t9');
-  logger.log('...');
-  ```
-- View logs in the simulator Console or in Zepp App → Developer Mode → real-device logs.
-- For input bugs, add a temporary debug overlay (sequence, candidates, cursor position,
-  `isEnabled/isSelected`, timings). It is disabled in release builds by a flag.
-- Do not "fix" a problem by disabling a feature. First reproduce it with the official T9 sample.
-  If the official sample behaves the same way, it is a platform limitation; record it in `docs/spikes/`.
+### Phase 0. Baseline и эксперименты (2–4 дня)
 
-## 10. Release
+**Цель:** проверить платформу и собрать факты до написания продукта.
 
-Before publishing:
+- [ ] Собрать и запустить `reference` в симуляторе.
+- [ ] Установить на часы через `zeus preview`.
+- [ ] Записать: модель, разрешение, API_LEVEL, firmware.
+- [ ] Проверить `ability: [en-US, ru-RU]` в одном виджете.
+- [ ] Проверить `localStorage` между страницами и виджетом.
+- [ ] Проверить `getLanguage()` внутри виджета и на страницах (2/4/другое).
+- [ ] Проверить, что UI приложения строится на системном языке (EN/RU, fallback).
+- [ ] Проверить кириллицу и emoji в `TEXT`.
+- [ ] Проверить `keyboard.inputText('\n')` в ответе на уведомление и в тесте.
+- [ ] Проверить `keyboard.gotoSettings()` и переход в нашу страницу настроек.
+- [ ] Проверить `setContentRect`, `getTextContext`, `inputText`, `backspace`,
+      `sendFnKey`.
+- [ ] Проверить 466×466, 480×480 и 390×390; как ведёт себя layout 480 на 466.
+- [ ] Проверить длинный текст (500+ символов), свайп, тап и поведение
+      курсора.
+- [ ] Проверить long-press space (newline) и `⚙` (настройки) без конфликтов.
+- [ ] Проверить, что задержка T9 (500–1500 ms) реально меняет multitap/commit.
+- [ ] Записать результаты в `docs/spikes/phase0.md`.
 
-- `app.json`: `appId` matches the app in https://console.zepp.com/;
-- `version.code` is incremented and `version.name` follows SemVer;
-- `minVersion: "4.2"` and permissions are present;
-- the name does not conflict with the official "T9 Keyboard" (check the store/console);
-- icon and screenshots meet requirements (360×360 PNG, transparent background);
-- a privacy policy exists: text is processed locally and is not collected or transmitted;
-- the debug overlay and excessive logging are disabled;
-- installation from the store has been tested, not only `zeus preview`.
+**Готово, когда:** есть список «работает / не работает / нужен workaround»,
+нет критических неизвестных.
 
-## 11. Do not
+**Stop factors:** API_LEVEL < 4.2; виджет не запускается; клавиатуру нельзя
+включить; `localStorage` недоступен и нет альтернативы; кириллица/emoji не
+рендерятся и нет приемлемого fallback.
 
-- Do not replace the system keyboard by patching firmware; that is outside the Mini Program scope.
-- Do not add network, BLE, or companion services for dictionaries/predictions.
-- Do not use `SCROLL_LIST`/`VIEW_CONTAINER` in the widget.
-- Do not store dictionaries as "just an array of strings" if they fail memory/startup budgets.
-- Do not commit generated dictionaries without sources and licenses.
-- Do not change `app.json` `appId` to the official or someone else's id.
-- Do not promise in the store listing what the platform cannot do (e.g., "replaces the keyboard everywhere").
+---
 
-## 12. Open questions (ask the user)
+### Phase 1. Форк и каркас (1–2 дня)
 
-- Final app name (the official "T9 Keyboard" name is already taken).
-- Settings only inside the app, or also a page in the Zepp App (`setting/` + `app-side`).
-- Target dictionary size and priority: prediction quality vs startup speed.
-- Whether a QWERTY fallback mode is needed.
-- Whether Ukrainian/other languages are planned after v1.
+- [ ] Скопировать продуктовые файлы `reference` в корень, `reference` оставить
+      нетронутым.
+- [ ] Получить `appId` в https://console.zepp.com/ и записать в `app.json`;
+      **не использовать `1095465`**.
+- [ ] Имя `T9 RU-EN Keyboard`, проект `t9-ru-en-keyboard`, `version 0.1.0`.
+- [ ] `app.json`: permissions, `minVersion: "4.2"`, `ability` EN/RU,
+      платформы 466/480/390.
+- [ ] Создать структуру из раздела 5 / `docs/ARCHITECTURE.md`.
+- [ ] Добавить `helpers/theme.js`, `helpers/log.js`, `helpers/i18n.js`,
+      `storage.js`, `language.js`, `keymaps.js` (заглушки).
+- [ ] Настроить `package.json`: тесты, lint, build-скрипты.
+- [ ] Собрать «пустой» виджет: фон, поле, одна кнопка, lifecycle.
+- [ ] Проверить, что `reference/`, `first-view/`, `docs/` не в пакете.
+
+**Готово, когда:** приложение ставится, виджет включается в системных
+настройках, `zeus build` проходит, тесты запускаются.
+
+---
+
+### Phase 2. Тема, layout, удаление voice, Shift (2–3 дня)
+
+- [ ] `theme.js`: белый акцент, тёмный фон, серые разделители.
+- [ ] Заменить `0x00FF00` в курсоре и `inputBuffer` на белый.
+- [ ] Удалить voice из `renderIconButtons`, `keyboard-handlers`, layout,
+      продуктовых assets.
+- [ ] Переставить кнопки по варианту B: слева `?123`, `⚙`, `⇧`; справа `⌫`,
+      `😊`, `✓/✕`, `🌐`; снизу space; в сетке `0`, `*`, пустая ячейка.
+- [ ] Добавить иконку `⚙` и hitbox; обработчик открытия overlay — в Phase 5.
+- [ ] Новые спрайты Shift шире (44×32/48×32), белые; hitbox 1.5–2.0×.
+- [ ] Safe area для 466/480/390; проверить, что ничего не обрезается.
+- [ ] Убрать цветной debug из release.
+
+**Готово, когда:** нет зелёного и voice; обе кнопки/иконки читаемы на 466, 480
+и 390; Shift удобно нажимать.
+
+---
+
+### Phase 3. Раскладки, подписи, символы (2–3 дня)
+
+- [ ] `keymaps.js`: EN/RU T9, `SYMBOL_SETS`, `NUMBER_SYMBOL_MAP`.
+- [ ] Генерация подписей из фактических наборов; обрезка с `…`.
+- [ ] `1` показывает `!`; `*` показывает `* # + = / \ | ~ ^ ° ±`.
+- [ ] Multitap для `1` и `*`; long-press цифры — прямой ввод цифры.
+- [ ] NUMBERS-режим: overlays из `NUMBER_SYMBOL_MAP`.
+- [ ] Unit-тесты: каждая буква EN/RU → ровно одна цифра; нет мёртвых клавиш.
+
+**Готово, когда:** подписи совпадают с реальными наборами; `1` и `*` работают;
+все буквы доступны.
+
+---
+
+### Phase 4. Input core, длинный текст, newline (3–5 дней)
+
+- [ ] Viewport: `viewport_start`, курсор всегда видим с запасом 2–3 символа.
+- [ ] Свайп по полю — панорамирование; тап — постановка курсора к графеме.
+- [ ] Автоследование viewport за курсором при вводе и выборе кандидата.
+- [ ] Многострочный preview, если `\n` поддерживается; иначе `↵`-маркер.
+- [ ] Long-press space: `keyboard.inputText('\n')`; short space — пробел.
+- [ ] Submit/cancel — только `✓`/`✕`, отдельно от newline.
+- [ ] Backspace: суррогаты, `❤️`, ZWJ/составные emoji.
+- [ ] Синхронизация с `getTextContext()` в `onResume`.
+- [ ] Тесты: пусто, 500+ символов, курсор в начале/середине/конце; 390/466/480.
+
+**Готово, когда:** длинный текст удобно смотреть и редактировать; курсор не
+теряется; newline работает или fallback документирован.
+
+---
+
+### Phase 5. Язык и настройки (3–4 дня)
+
+- [ ] `language.js`: `resolveLanguage(setting, systemCode)` и
+      `resolveUiLanguage(systemCode)`.
+- [ ] `storage.js`: `t9.settings.v1` (defaultLang, t9DelayMs, haptics,
+      learnedEnabled), `t9.learned.v1`, `t9.recentEmoji.v1`.
+- [ ] Globe short — EN/RU; long — системный picker.
+- [ ] `⚙` — overlay настроек; long-press space — newline, не overlay.
+- [ ] Overlay: язык, **задержка T9**, haptics, сброс обучения, очистка recent,
+      about.
+- [ ] `helpers/i18n.js`: строки EN/RU по системному языку, fallback EN.
+- [ ] Страницы `settings`/`privacy`; i18n EN/RU.
+- [ ] Тесты всех комбинаций setting/system language, T9 delay, UI language.
+
+**Готово, когда:** язык переключается без потери текста; настройки (включая
+задержку T9) сохраняются и применяются; UI на системном языке; `⚙` открывает
+overlay; long-press space вставляет newline и не открывает настройки.
+
+---
+
+### Phase 6. Словарь, T9-движок, автодополнение (5–7 дней)
+
+- [ ] `tools/build-dictionaries.mjs`: источники, лицензии, нормализация,
+      отбор **5–10 тыс.** самых частых слов на язык.
+- [ ] `dict-en.js`, `dict-ru.js`: компактный формат, частоты, версия;
+      старт — по 5 000 слов, максимум 10 000.
+- [ ] `t9-engine.js`: exact + prefix, чанки, LRU-кэши, ленивая загрузка.
+- [ ] `suggest.js`: merge T9 + learned + frequent (+ next-word), ranking, caps.
+- [ ] Learned words: persist, boost, LRU 500/язык.
+- [ ] Частотные слова при пустом sequence (опционально).
+- [ ] Тесты: `43556 → hello/help`, `564236 → привет`, `ё`, апостроф, дефис.
+- [ ] Бенчмарки: старт, поиск, память на 5k и 10k.
+
+**Готово, когда:** словари 5–10 тыс. слов/язык; top-5 EN ≥ 85%, RU ≥ 75% на
+тестовом наборе; кандидаты ≤ 150 ms; память стабильна; лимиты соблюдены.
+
+---
+
+### Phase 7. Кандидаты и emoji (3–4 дня)
+
+- [ ] Лента кандидатов: 5 из 20, свайп, сброс offset, первый выделен.
+- [ ] `emoji-catalog.js`: 120–200 emoji, категории, страницы.
+- [ ] 12 переиспользуемых кнопок; recent LRU 12.
+- [ ] Backspace для emoji; проверка «тофу».
+- [ ] Тесты вставки/удаления emoji, страниц, recent.
+
+**Готово, когда:** кандидаты не «переполняют» экран; emoji листаются; recent
+работает; текст не ломается.
+
+---
+
+### Phase 8. Жесты и полировка (2–3 дня)
+
+- [ ] `⚙` short — overlay настроек; long-press space — newline;
+      long-press backspace → очистить всё.
+- [ ] Shift short/long (caps); globe short/long; `✓`/`✕` short.
+- [ ] Свайп по полю и тап по графеме не конфликтуют с long-press space.
+- [ ] Задержка T9 из настроек применяется к multitap/commit; long-press
+      (700 ms) и debounce кандидатов (150 ms) — отдельные.
+- [ ] Haptics (если API доступен), не навязчиво.
+- [ ] Анимации нажатия/кандидатов без просадок.
+- [ ] Убрать общий `longpress_timer`, гонки таймеров.
+- [ ] Debug overlay за флагом.
+- [ ] Профилирование и оптимизация.
+
+**Готово, когда:** жесты соответствуют таблице; нет случайных срабатываний;
+субъективная скорость как у системной клавиатуры.
+
+---
+
+### Phase 9. Host app и онбординг (2–3 дня)
+
+- [ ] `pages/index.js`: enable/select/ready + тест ввода.
+- [ ] `pages/settings.js`: язык ввода, **задержка T9**, haptics, сброс
+      обучения, очистка recent, about.
+- [ ] `pages/privacy.js`: локальная обработка, без сбора.
+- [ ] `helpers/i18n.js`: EN/RU по системному языку, fallback EN; общий для
+      страниц и overlay.
+- [ ] Инструкции соответствуют реальному UI прошивки.
+- [ ] Проверить полный путь нового пользователя.
+
+**Готово, когда:** новый пользователь доходит от установки до ввода ≤ 2 минут;
+настройки доступны и на системном языке.
+
+---
+
+### Phase 10. QA, производительность, релиз (4–6 дней)
+
+- [ ] Прогнать матрицу тестов (раздел 7).
+- [ ] 24-часовой soak: открытие/закрытие, смена языка, память.
+- [ ] Проверить 466/480/390, EN/RU, все режимы, длинный текст, настройки.
+- [ ] Проверить UI приложения на системном EN и RU (fallback EN).
+- [ ] Проверить задержку T9 на всех значениях; настройка сохраняется.
+- [ ] Убрать лишние логи; debug overlay выключен.
+- [ ] Проверить размер пакета ≤ 3 MB; словари 5–10 тыс. слов.
+- [ ] Иконка, скриншоты, описание EN/RU, privacy policy.
+- [ ] `zeus build`; установка из store, не только preview.
+- [ ] Записать известные ограничения.
+
+**Готово, когда:** нет P0/P1; Definition of Done выполнен.
+
+---
+
+## 7. Матрица тестов
+
+| Категория | Проверки |
+| --- | --- |
+| Устройства | 466×466, 480×480, 390×390; simulator + реальные |
+| Языки | system EN/RU, setting system/en/ru, globe; UI на системном языке |
+| Ввод | пусто, коротко, > 500 символов, курсор в начале/середине/конце |
+| T9 | exact, prefix, нет кандидатов, caps, `ё`, апостроф, дефис |
+| Режимы | T9, NUMBERS, EMOJI, SETTINGS |
+| Клавиши | shift/caps, backspace tap/long, space, long space (newline), `⚙`, enter, cancel |
+| Настройки | язык, T9 delay, haptics, сброс обучения, очистка recent; persist |
+| Emoji | вставка, backspace, страницы, recent, отсутствие «тофу» |
+| Lifecycle | init/build/pause/resume/destroy, переход в системную и обратно |
+| Ошибки | нет API, нет словаря, битые настройки, мало памяти |
+| Производительность | старт, кандидаты, память после 1000 нажатий; 5k/10k словарь |
+| Регрессия | 10 smoke-сценариев после каждой фазы |
+
+Обязательные unit-тесты:
+
+- T9: sequence → candidates, caps, `ё`, апостроф, дефис, пустая sequence.
+- Language: `system + 4 → ru`, `system + 2 → en`, `ru + 2 → ru`,
+  `system + 18 → en`; UI: `4 → ru`, `2 → en`, иначе `en`; язык ввода не
+  меняет UI.
+- Keymaps: каждая EN/RU буква → ровно одна цифра; нет мёртвых клавиш.
+- Input: backspace в начале/середине/конце; emoji не рвётся; вставка в середину;
+  свайп/тап по графемам; newline через long-press space.
+- Suggest: дедупликация, лимит 20, LRU, learned boost; 5–10k словарь.
+- Settings: `t9.settings.v1` — defaultLang, t9DelayMs, haptics; битые данные →
+  дефолты; T9 delay применяется.
+- Storage: битые данные → дефолты.
+
+---
+
+## 8. Матрица трассировки требований
+
+| # | Требование пользователя | Фаза | Критерий приёмки |
+| --- | --- | --- | --- |
+| 1 | Убрать кнопку голосового ввода | 2 | Нет voice в UI, layout, handlers; не вызывается `checkVoiceInputAvailable` |
+| 2 | Строгие стили, белый вместо зелёного | 2 | Нет `0x00FF00`; курсор/подчёркивание/нажатие белые |
+| 3 | На `1` добавить `!`, подписи соответствуют символам | 3 | Подпись `1` содержит `!`; `*` показывает набор; подписи генерируются |
+| 4 | Настройки в клавиатуре | 5, 8 | Кнопка `⚙` открывает overlay; long-press space вставляет newline |
+| 5 | Стрелка вверх шире | 2 | Новый спрайт 44×32/48×32; удобно нажимать на 466/480/390 |
+| 6 | Больше смайликов | 7 | 120–200 emoji, страницы, recent, без «тофу» |
+| 7 | Перенос строки | 4 | Long-press space вставляет `\n` или документированный fallback |
+| 8 | Удобная прокрутка при большом вводе | 4 | Viewport, свайп, тап, автоследование, 500+ символов |
+| 9 | Словарь частых слов и автодополнение без переполнения | 6, 7 | Лимиты из 3.8; top-5; LRU; нет роста памяти |
+| 10 | EN + RU | 3, 5, 6 | Обе раскладки, словари, переключение |
+| 11 | Поменять/убрать кнопки | 2, 3 | Раскладка B из 3.3; voice убран; `⚙` добавлен |
+| 12 | Откуда взять `appId` | 1 | `appId` из console.zepp.com; не `1095465`; совпадает перед store |
+| 13 | Настройки обязательны | 5, 9 | Overlay + страница: язык, T9 delay, haptics, reset, recent, about |
+| 14 | Язык по умолчанию System/RU/EN | 5 | Сохраняется, применяется, не теряет текст |
+| 15 | Задержка T9 | 5, 8 | 500/750/1000/1500 ms; влияет на multitap/commit; persist |
+| 16 | UI на системном языке | 9 | EN/RU/fallback EN для страниц, overlay, toasts |
+| 17 | Словари 5–10k | 6 | По 5k на старт, максимум 10k; top-5 EN ≥ 85%, RU ≥ 75% |
+| 18 | Поддержка 390 | 1, 2, 10 | `platforms` s/390; `index.s.layout.js`; без обрезки |
+
+---
+
+## 9. Правила кода
+
+- ES modules, синтаксис QuickJS; без Node API в коде устройства.
+- Все `keyboard.*` — только через `safe-keyboard.js`.
+- Все размеры — `px()`; не предполагать 480; для 390 — отдельный layout.
+- Все цвета — `helpers/theme.js`; не хардкодить зелёный.
+- Все пользовательские строки — через `helpers/i18n.js`; язык UI — системный,
+  fallback EN.
+- Язык ввода — отдельно от языка UI; не смешивать.
+- Настройки — только через `storage.js`; ключи `t9.*`; не хардкодить T9 delay
+  (1200 ms из reference — только дефолт-заглушка).
+- Не логировать введённый текст в release.
+- Не создавать виджеты в неограниченных циклах; использовать пулы.
+- Не добавлять сеть, BLE, companion.
+- Не использовать `VIEW_CONTAINER`/`SCROLL_LIST` без отдельной проверки.
+- Не менять `reference/`.
+- Не коммитить словари без источника и лицензии.
+- Комментарии — по делу; документация — в `docs/`.
+- Форматирование: 2 пробела, одинарные кавычки, точки с запятой.
+
+---
+
+## 10. Отладка
+
+- Точек останова нет; основной инструмент — логи.
+- В симуляторе — Console; на часах — Zepp App → Developer Mode → логи.
+- Debug overlay за флагом:
+  `lang`, `uiLang`, `seq`, `cand`, `cursor`, `viewport`, `t9Delay`, `dict size`,
+  `api`, `build ms`, `last search ms`.
+- Логировать события и метрики, не текст.
+- Если баг воспроизводится на `reference` — это ограничение платформы;
+  записать в `docs/spikes/`, искать workaround.
+- Не «чинить» отключением функции; сначала воспроизвести и понять.
+
+---
+
+## 11. Релиз
+
+Перед публикацией:
+
+- [ ] `appId` получен в console.zepp.com и совпадает с `app.json`.
+- [ ] `version.code` увеличен; `version.name` по SemVer.
+- [ ] `minVersion: "4.2"` и permissions на месте.
+- [ ] `platforms` 466/480/390; 390 layout проверен.
+- [ ] Имя `T9 RU-EN Keyboard` уникально (официальное «T9 Keyboard» занято).
+- [ ] Настройки работают: язык, T9 delay, haptics, reset, recent.
+- [ ] UI приложения на системном EN/RU, fallback EN.
+- [ ] Словари 5–10k слов/язык, источники и лицензии зафиксированы.
+- [ ] Иконка 240×240 PNG, прозрачный фон; скриншоты 360×360, 3+.
+- [ ] Privacy policy: локальная обработка, без сбора/передачи.
+- [ ] Debug overlay и лишние логи выключены.
+- [ ] Установка из store проверена, не только preview.
+- [ ] `CHANGELOG.md` и инструкция обновления.
+
+---
+
+## 12. Не делать
+
+- Не патчить прошивку и не пытаться заменить системную клавиатуру глобально.
+- Не добавлять сеть/BLE/companion для словарей и предсказаний.
+- Не использовать `SCROLL_LIST`/`VIEW_CONTAINER` в виджете без проверки.
+- Не хранить словари как неограниченный массив строк, если не проходят бюджеты.
+- Не коммитить словари без источников и лицензий.
+- Не менять `appId` на официальный или чужой; не использовать `1095465`.
+- Не строить UI на языке ввода: язык интерфейса — только системный.
+- Не хардкодить задержку T9: только из `t9.settings.v1`.
+- Не обещать в store то, чего платформа не умеет.
+- Не удалять/не переписывать `reference/`.
+
+---
+
+## 13. Открытые вопросы
+
+1. `appId` — получить в console.zepp.com (после создания приложения).
+2. Раскладка — **решено:** вариант B (см. 3.3); дополнительный нижний ряд не
+   добавляем.
+3. Настройки — **решено:** overlay + страница приложения.
+4. Словари — **решено:** 5–10 тыс. слов на язык; старт по 5k.
+5. Источник и лицензия EN/RU-словарей — открыто.
+6. Размер emoji-каталога и категории — 120–200, уточнить после проверки рендера.
+7. `0` — **решено:** цифра `0`; long-press не переопределяем.
+8. Поддержка 390 — **решено:** да, `reference` её поддерживает.
+9. Нужны ли next-word подсказки в v1 — открыто.
+10. Haptics по умолчанию — открыто (предлагается on).
+11. Задержка T9 по умолчанию — **решено:** 1000 ms; значения 500/750/1000/1500.
+12. Long-press space — **решено:** newline; настройки — на `⚙`; отдельной
+    клавиши `↵` нет.
+
+Решения по этим пунктам фиксировать в этом файле или в `docs/spikes/`.
+
+---
+
+## 14. Definition of Done для v1.0
+
+- [ ] Устанавливается из Zepp Store на T-Rex 3 Pro (466 и 480); 390 layout
+      работает.
+- [ ] `appId` получен в console.zepp.com и совпадает с `app.json`.
+- [ ] Включается и выбирается по официальной инструкции; онбординг проходится.
+- [ ] EN и RU T9 работают; переключение не теряет текст.
+- [ ] Настройки обязательны и работают: язык (`system/ru/en`), **задержка T9**,
+      haptics, сброс обучения, очистка recent, about.
+- [ ] Язык интерфейса приложения — системный EN/RU, fallback EN.
+- [ ] Цифры, символы, emoji вставляются без порчи текста.
+- [ ] `1` показывает `!`; `*` — полный набор; подписи соответствуют.
+- [ ] Voice отсутствует; настройки на `⚙`; long-press space — newline.
+- [ ] Стиль монохромный, без зелёного.
+- [ ] Длинный текст (> 500 символов) удобно редактировать свайпом, тапом и
+      автоследованием viewport.
+- [ ] Перенос строки работает или fallback документирован.
+- [ ] Словари 5–10 тыс. слов/язык; кандидаты: top-5 EN ≥ 85%, RU ≥ 75%.
+- [ ] Старт ≤ 700 ms, кандидаты ≤ 150 ms, память стабильна.
+- [ ] Нет P0/P1; release-логи чистые; debug overlay выключен.
+- [ ] Privacy policy опубликована; описание без ложных обещаний.

@@ -1,5 +1,11 @@
 # Project Plan: T9 Keyboard for Amazfit T-Rex 3 Pro
 
+> **Status:** superseded by [`../AGENTS.md`](../AGENTS.md).
+> Kept for historical context. If they conflict, `AGENTS.md` wins.
+> In particular, dictionary sizes (20k/30k), the old layout, and the 466/480-only
+> assumptions in this file are outdated: current requirements are 5–10k words,
+> variant B layout (no arrows, no extra bottom row), and 466/480/390 support.
+
 This document describes scope, architecture, phases, and acceptance criteria.
 Practical steps (environment, simulator, watch installation, logs) are in `docs/DEVELOPMENT.md`.
 
