@@ -1,0 +1,26 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  // API key for Cloud.ru Foundation Models.
+  // Primary: read from api-key.json (gitignored, never committed).
+  // Alternative: "{env:CLOUDRU_API_KEY}" reads an environment variable.
+  "providers": {
+    "cloudru": {
+      "package": "aisdk:@ai-sdk/openai-compatible",
+      "name": "Cloud.ru Foundation Models",
+      "settings": {
+        "baseURL": "https://foundation-models.api.cloud.ru/v1",
+        "apiKey": "{file:api-key.json}"
+      },
+      "models": {
+        "GigaChat/GigaChat-4-708B-A41": {
+          "name": "GigaChat 4 708B",
+          "limit": {
+            "context": 1000000,
+            "output": 8192
+          }
+        }
+      }
+    }
+  },
+  "model": "cloudru/GigaChat/GigaChat-4-708B-A41"
+}
