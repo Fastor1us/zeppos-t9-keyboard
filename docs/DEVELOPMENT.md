@@ -29,18 +29,20 @@ zeus create t9-keyboard
 ```
 
 Wizard: template `Empty`, type `APP`, no app-side component for typing
-(the Settings App for phone-side settings is added later as `settings/`,
-see `../AGENTS.md` 3.6), platforms — T-Rex 3 Pro (round 466/480) + square 390.
+(no Settings App in v1 — companion-side settings are blocked-by-platform for
+keyboard widgets, see `../AGENTS.md` 3.6 and `../docs/FUTURE.md` §6; platforms —
+T-Rex 3 Pro (round 466/480) + square 390.
 
 Move the contents into the repository root. Do not commit `node_modules/` or
 `dist/`.
 
 ### 2.1. Registering the app
 
-1. https://console.zepp.com/ → create app **T9 RU-EN Keyboard**
-   (`t9-ru-en-keyboard`), copy the numeric `appId`.
+1. https://console.zepp.com/ → create app **T9 Multi Keyboard**
+   (`t9-multi-keyboard`), copy the numeric `appId`.
 2. Put it into `app.json → app.appId`. Do **not** reuse `1095465` from the
-   official sample.
+   official sample; placeholder `1000000` is fine until `zeus preview` (Q11:
+   id does not block code start; rename later if needed).
 
 ### 2.2. Required `app.json` fields
 
@@ -49,12 +51,12 @@ Move the contents into the repository root. Do not commit `node_modules/` or
   "configVersion": "v3",
   "app": {
     "appId": 1000000,
-    "appName": "T9 RU-EN Keyboard",
+    "appName": "T9 Multi Keyboard",
     "appType": "app",
     "version": { "code": 1, "name": "0.1.0" },
     "icon": "icon.png",
     "vender": "your-name",
-    "description": "T9 RU-EN keyboard for Amazfit watches"
+    "description": "T9 multi-language keyboard for Amazfit watches (EN/RU in v1.0.0)"
   },
   "permissions": ["device:os.input.method", "data:os.device.info"],
   "runtime": { "apiVersion": { "compatible": "4.0", "target": "4.0", "minVersion": "4.2" } },
@@ -64,7 +66,7 @@ Move the contents into the repository root. Do not commit `node_modules/` or
         "page": { "pages": ["pages/index", "pages/settings", "pages/privacy", "data-widget/index"] },
         "data-widget": {
           "widgets": [{
-            "name": "T9 RU-EN",
+            "name": "T9 Multi Keyboard",
             "path": "data-widget/index",
             "icon": "icon.png",
             "runtime": { "ability": [
@@ -83,8 +85,8 @@ Move the contents into the repository root. Do not commit `node_modules/` or
     }
   },
   "i18n": {
-    "en-US": { "appName": "T9 RU-EN Keyboard" },
-    "ru-RU": { "appName": "T9 RU-EN Клавиатура" }
+    "en-US": { "appName": "T9 Multi Keyboard" },
+    "ru-RU": { "appName": "T9 Multi Клавиатура" }
   },
   "defaultLanguage": "en-US"
 }
@@ -121,7 +123,7 @@ Move the contents into the repository root. Do not commit `node_modules/` or
    icon 7 times (or Profile → Settings → Developer Mode).
 2. `zeus login` — the same account as in the Zepp App.
 3. `zeus preview` → pick a target → QR code.
-4. Zepp App → Profile → Developer Mode → **Scan** → scan the QR; keep the phone
+4. Zepp App → Profile → Developer Mode → **Scan** → scan the QR; keep the вход
    near the watch with Bluetooth on.
 5. Enable the keyboard: watch **Settings → Keyboard** → enable (only one custom
    keyboard at a time) → open any input field → tap **globe** → select it.
@@ -217,7 +219,8 @@ zeus build   # → dist/*.zab
 
 Before uploading: `appId` matches the console; `version.code` incremented;
 `minVersion 4.2` + permissions; debug overlay off; tested on 466/480/390;
-settings work from all three entries (overlay, watch page, phone Settings App);
+settings work from the v1.0.0 entries (overlay, watch page — вход Settings App is
+blocked-by-platform for keyboard widgets, see AGENTS 3.6 / FUTURE §6);
 app UI follows the system language; dictionaries 5–10k with licenses; the full
 path install → enable → select → type verified; `CHANGELOG.md` updated.
 

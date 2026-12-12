@@ -4,7 +4,7 @@
 > historical summary; all current requirements, phases and acceptance criteria
 > live in `AGENTS.md`. Outdated here: dictionary sizes (20k/30k → now 5–10k),
 > the old layout (now variant B), 466/480-only support (now +390), settings only
-> in the app (now also keyboard overlay and phone Settings App), emoji tab
+> in the app (now also keyboard overlay; companion side out of v1), emoji tab
 > design (now paged catalog + recent tab).
 
 ## Summary of the original plan
@@ -20,7 +20,7 @@ publication.
   system invokes it (notification replies, apps that open the system keyboard).
   It is not a global replacement.
 - One custom keyboard enabled at a time; one `data-widget` per `appId`.
-- The widget is isolated: no `SCROLL_LIST`/`VIEW_CONTAINER`, no phone/BLE —
+- The widget is isolated: no `SCROLL_LIST`/`VIEW_CONTAINER`, no вход/BLE —
   dictionaries and learning are local.
 - Round screen with clipped corners: safe area, `px()`/`designWidth`, large
   touch targets.
@@ -47,6 +47,6 @@ text loss on pause/resume.
 After analysing the official sample (`./reference`, see `ARCHITECTURE.md`), the
 plan was reworked: layout fixed to variant B in the reference geometry, voice
 removed, settings made mandatory in three places (keyboard overlay, watch app
-page, phone Settings App), emoji redesigned into paged catalog + recent tab,
+page (companion side out of v1), emoji redesigned into paged catalog + recent tab,
 dictionaries reduced to 5–10k words, square 390 support added, long-text
 viewport and newline defined. All of that — in `../AGENTS.md`.

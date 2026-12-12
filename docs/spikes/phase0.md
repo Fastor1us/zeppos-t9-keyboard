@@ -21,8 +21,8 @@
 | Ввод работает в ответе на уведомление | | |
 | `ability: [en-US, ru-RU]` принимается | | |
 | Виджет виден при системном EN и RU | | |
-| `localStorage` общий: страницы ↔ виджет | | |
-| `localStorage` общий: Settings App (телефон) ↔ виджет | | |
+| `localStorage` общий: страницы ↔ виджет | | | Проверить (backbone двух входов: overlay + страница). |
+| `localStorage` общий: Settings App (вход) ↔ виджет | **НЕТ (закрыто до Phase 0, факт из документации)** | `docs/spikes/settings-app-storage.md` | вход↔watch пути для keyboard widget нет: `settingsStorage` — входный API Zepp App; единственный мост (Side Service по BLE) клавиатуре запрещён (privacy: «cannot communicate with companion services / cannot use BLE-related APIs»). Модульный Settings App в v1.0.0 не поставляется (AGENTS 3.6). |
 | `getLanguage()` в виджете и на страницах (2/4/другое) | | |
 | UI страниц/overlay на системном языке, fallback EN | | |
 | Кириллица в `TEXT` | | |
@@ -38,7 +38,7 @@
 | Long-press space → newline, без пробела | | |
 | Свайп влево закрывает клавиатуру при непустом вводе | | |
 | `⚙` открывает overlay, не конфликтует с long-press space | | |
-| Настройки persist между виджетом/страницей/телефоном | | |
+| Настройки persist между виджетом/страницей/входом | | |
 | T9 delay 500/750/1000/1500 ms меняет multitap | | |
 | Словарь 5k/10k: память и скорость | | |
 | Время `build` виджета и первого поиска | | |
@@ -49,7 +49,7 @@
 
 - Конфиг / что показала система / вывод:
 
-### 2. `localStorage` (страницы ↔ виджет ↔ Settings App)
+### 2. `localStorage` (страницы ↔ виджет; Settings App — вход, отдельно)
 
 - Запись/чтение в каждую сторону / вывод:
 
